@@ -17,6 +17,23 @@ import {
   deleteUploadedFile,
   validateUploadedFileContent,
 } from "../utils/file.utils";
+
+const isStreamTimeoutError = (error: unknown) => {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  const cause = error.cause;
+  const causeMessage = cause instanceof Error ? cause.message : "";
+
+  return (
+    error.name === "AbortError" ||
+    /deadline(?:[_\s-]+(?:expired|exceeded))?|timed out|timeout/i.test(
+      `${error.message} ${causeMessage}`,
+    )
+  );
+};
+
 export const createDocumentController = asyncHandler(
   async (req: Request, res: Response) => {
     if (!req.file) {
@@ -276,10 +293,15 @@ export const streamDocumentQuestionController = async (
     console.error("SSE stream failed:", error);
 
     if (!disconnected) {
+      const timedOut = isStreamTimeoutError(error);
+
       res.write(
         `data: ${JSON.stringify({
           type: "error",
-          message: "Streaming failed",
+          code: timedOut ? "STREAM_TIMEOUT" : "STREAM_FAILED",
+          message: timedOut
+            ? "The response stream timed out. Please try again."
+            : "Streaming failed",
         })}\n\n`
       );
 

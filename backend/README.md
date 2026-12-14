@@ -47,14 +47,16 @@ GROQ_API_KEY=
 COHERE_API_KEY=
 CORS_ORIGIN=http://localhost:5173
 LLM_TIMEOUT_MS=20000
+LLM_STREAM_TIMEOUT_MS=90000
 DOCUMENT_CHUNK_SIZE=1000
 DOCUMENT_CHUNK_OVERLAP=200
 ```
 
 The four provider keys, `DATABASE_URL`, and `JWT_SECRET` are required at
-startup. `PORT` defaults to `3000`; `LLM_TIMEOUT_MS`, `DOCUMENT_CHUNK_SIZE`,
-and `DOCUMENT_CHUNK_OVERLAP` default to the values shown above. Optional model
-overrides are `GEMINI_MODEL`, `OPENAI_MODEL`, and `GROQ_MODEL`.
+startup. `PORT` defaults to `3000`; `LLM_TIMEOUT_MS`, `LLM_STREAM_TIMEOUT_MS`,
+`DOCUMENT_CHUNK_SIZE`, and `DOCUMENT_CHUNK_OVERLAP` default to the values
+shown above. `LLM_STREAM_TIMEOUT_MS` applies only to Gemini streaming requests.
+Optional model overrides are `GEMINI_MODEL`, `OPENAI_MODEL`, and `GROQ_MODEL`.
 
 Apply database migrations before using the API:
 

@@ -58,6 +58,10 @@ const llmTimeoutMs =
   process.env.LLM_TIMEOUT_MS === undefined
     ? 20_000
     : Number(process.env.LLM_TIMEOUT_MS);
+const llmStreamTimeoutMs =
+  process.env.LLM_STREAM_TIMEOUT_MS === undefined
+    ? 90_000
+    : Number(process.env.LLM_STREAM_TIMEOUT_MS);
 
 if (
   !Number.isInteger(documentChunkSize) ||
@@ -67,9 +71,11 @@ if (
   documentChunkOverlap >= documentChunkSize ||
   !Number.isInteger(llmTimeoutMs) ||
   llmTimeoutMs <= 0
+  || !Number.isInteger(llmStreamTimeoutMs)
+  || llmStreamTimeoutMs <= 0
 ) {
   throw new Error(
-    "Document chunk settings and LLM_TIMEOUT_MS must be valid positive values",
+    "Document chunk settings, LLM_TIMEOUT_MS, and LLM_STREAM_TIMEOUT_MS must be valid positive values",
   );
 }
 
@@ -85,6 +91,7 @@ const env = {
   documentChunkSize,
   documentChunkOverlap,
   llmTimeoutMs,
+  llmStreamTimeoutMs,
 };
 
 export default env;

@@ -601,6 +601,9 @@ const streamWithGemini = async (
     config: {
       systemInstruction: STREAM_SYSTEM_PROMPT,
       temperature: 0,
+      httpOptions: {
+        timeout: env.llmStreamTimeoutMs,
+      },
     },
   });
 
