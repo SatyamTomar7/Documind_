@@ -14,6 +14,7 @@ export type DocumentWorkflowDocument = {
 export type DocumentWorkflowResult = {
   totalDocuments: number;
   failedDocuments: DocumentWorkflowDocument[];
+  pendingDocuments: DocumentWorkflowDocument[];
   processingDocuments: DocumentWorkflowDocument[];
   completedDocuments: DocumentWorkflowDocument[];
 

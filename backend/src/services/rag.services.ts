@@ -162,23 +162,11 @@ export const answerDocumentQuestion = async (
   history: ConversationHistory = [],
 ) => {
   if (isDocumentCountQuestion(question)) {
-    console.info("[tool-call] getDocumentCount selected", {
-      userId,
-      source: "deterministic-document-count-route",
-    });
-
     const result = await executeTool("getDocumentCount", {}, { userId });
 
     if (typeof result !== "number") {
       throw new Error("Invalid document count result");
     }
-
-    console.info("[tool-call] getDocumentCount result used for final answer", {
-      userId,
-      count: result,
-      passedBackToLlm: false,
-      finalAnswerSource: "getDocumentCount-result",
-    });
 
     return {
       answer: `You have uploaded ${result} document${result === 1 ? "" : "s"}.`,
@@ -251,26 +239,16 @@ export const answerDocumentQuestion = async (
     );
   }
 
-  console.log("Current question:", question);
-  console.log("Conversation history:", history);
   const retrievalQuery = await rewriteQuestion(question, history);
-
-  console.log("Original question:", question);
-  console.log("Retrieval query:", retrievalQuery);
-
   const candidateChunks = await searchDocument(
     userId,
     documentId,
     retrievalQuery,
   );
-  console.dir(candidateChunks, { depth: null });
-
   const candidateCount = candidateChunks.length;
   const topDistance = candidateChunks[0]?.distance ?? null;
 
   const chunks = await rerankChunks(question, candidateChunks, 5);
-
-  console.dir(chunks, { depth: null });
 
   const rerankedCount = chunks.length;
   if (chunks.length === 0) {

@@ -32,7 +32,7 @@ export const openai = env.openai_api_key
     })
   : null;
 
-const groq = env.groq_api_key
+export const groq = env.groq_api_key
   ? new Groq({
       apiKey: env.groq_api_key,
       timeout: env.llmTimeoutMs,
@@ -57,7 +57,7 @@ export interface AnswerResult {
   citations: number[];
 }
 
-const toOpenAITools = (): OpenAI.Responses.FunctionTool[] =>
+export const toOpenAITools = (): OpenAI.Responses.FunctionTool[] =>
   documentTools.map((tool) => ({
     type: "function",
     name: tool.name,
@@ -78,6 +78,117 @@ const toOpenAITools = (): OpenAI.Responses.FunctionTool[] =>
       additionalProperties: false,
     },
   }));
+
+export const toGroqTools = (): Groq.Chat.ChatCompletionTool[] =>
+  documentTools.map((tool) => ({
+    type: "function",
+    function: {
+      name: tool.name,
+      description: tool.description,
+      parameters: {
+        type: "object",
+        properties: Object.fromEntries(
+          Object.entries(tool.parameters.properties).map(([name, property]) => [
+            name,
+            {
+              type: property.type === Type.INTEGER ? "integer" : "string",
+              description: property.description,
+            },
+          ]),
+        ),
+        required: [...tool.parameters.required],
+      },
+    },
+  }));
+
+type ProviderAttempt<T> = {
+  name: string;
+  run: () => Promise<T>;
+};
+
+export const runWithLlmFallback = async <T>(
+  operation: string,
+  providers: ProviderAttempt<T>[],
+): Promise<T> => {
+  const failures: string[] = [];
+  let lastError: unknown;
+
+  for (const provider of providers) {
+    try {
+      return await provider.run();
+    } catch (error) {
+      lastError = error;
+      const description = describeProviderError(error);
+      failures.push(`${provider.name}: ${description}`);
+      console.error(
+        `${provider.name} failed during ${operation}: ${description}`,
+      );
+    }
+  }
+
+  throw new Error(
+    `All LLM providers failed during ${operation}. ${failures.join(" | ")}`,
+    { cause: lastError },
+  );
+};
+
+export const generateTextWithFallback = async (
+  prompt: string,
+  systemInstruction?: string,
+): Promise<string> =>
+  runWithLlmFallback("text generation", [
+    {
+      name: "Groq",
+      run: async () => {
+        if (!groq) throw new Error("Groq is not configured");
+        const response = await groq.chat.completions.create({
+          model: GROQ_MODEL,
+          temperature: 0,
+          messages: [
+            ...(systemInstruction
+              ? [{ role: "system" as const, content: systemInstruction }]
+              : []),
+            { role: "user", content: prompt },
+          ],
+        });
+        const text = response.choices[0]?.message.content;
+        if (typeof text !== "string" || !text.trim()) {
+          throw new Error("Groq returned an empty response");
+        }
+        return text.trim();
+      },
+    },
+    {
+      name: "Gemini",
+      run: async () => {
+        const response = await gemini.models.generateContent({
+          model: GEMINI_MODEL,
+          contents: prompt,
+          config: {
+            ...(systemInstruction ? { systemInstruction } : {}),
+            temperature: 0,
+          },
+        });
+        const text = response.text?.trim();
+        if (!text) throw new Error("Gemini returned an empty response");
+        return text;
+      },
+    },
+    {
+      name: "OpenAI",
+      run: async () => {
+        if (!openai) throw new Error("OpenAI is not configured");
+        const response = await openai.responses.create({
+          model: OPENAI_MODEL,
+          ...(systemInstruction ? { instructions: systemInstruction } : {}),
+          input: prompt,
+        });
+        const text = response.output_text?.trim();
+        if (!text) throw new Error("OpenAI returned an empty response");
+        return text;
+      },
+    },
+  ]);
 
 /* -------------------------------------------------------------------------- */
 /*                            Shared prompt building                          */
@@ -244,14 +355,6 @@ const generateWithGemini = async (
     });
 
     const functionCalls = response.functionCalls ?? [];
-    console.log(
-      "Gemini tool calls:",
-      functionCalls.map((call) => ({
-        name: call.name,
-        args: call.args,
-      })),
-    );
-    // No tool calls: the model has returned its final answer.
     if (functionCalls.length === 0) {
       return parseAnswer(response.text, context);
     }
@@ -277,7 +380,6 @@ const generateWithGemini = async (
           functionCall.args ?? {},
           { userId },
         );
-        console.log("Tool execution result:", toolResult);
         return {
           functionResponse: {
             name: functionCall.name,
@@ -406,26 +508,7 @@ TOOL-CALLING RULES:
     },
   ];
 
-  const tools: Groq.Chat.ChatCompletionTool[] = documentTools.map((tool) => ({
-    type: "function",
-    function: {
-      name: tool.name,
-      description: tool.description,
-      parameters: {
-        type: "object",
-        properties: Object.fromEntries(
-          Object.entries(tool.parameters.properties).map(([name, property]) => [
-            name,
-            {
-              type: property.type === Type.INTEGER ? "integer" : "string",
-              description: property.description,
-            },
-          ]),
-        ),
-        required: [...tool.parameters.required],
-      },
-    },
-  }));
+  const tools = toGroqTools();
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     let response;
@@ -438,10 +521,6 @@ TOOL-CALLING RULES:
         tools,
         tool_choice: "auto",
       });
-      console.log(
-        "Groq response:",
-        JSON.stringify(response.choices[0]?.message, null, 2),
-      );
     } catch (error) {
       // Recover when Groq incorrectly treats the final JSON as a tool call.
       const apiError = error as {
@@ -482,10 +561,6 @@ TOOL-CALLING RULES:
     }
 
     const toolCalls = assistantMessage.tool_calls ?? [];
-    console.log(
-      "Groq tool calls:",
-      toolCalls.map((tool) => tool.function.name),
-    );
     // No tool calls: parse the final model answer after all tool results.
     if (toolCalls.length === 0) {
       return parseAnswer(assistantMessage.content, context);
@@ -538,37 +613,20 @@ export const generateAnswer = async (
   userId: number,
   history: ConversationHistory = [],
 ): Promise<AnswerResult> => {
-  const failures: string[] = [];
-
-  try {
-    return await generateWithGemini(question, context, userId, history);
-  } catch (error: unknown) {
-    failures.push(`Gemini: ${describeProviderError(error)}`);
-    console.error(
-      `Gemini failed: ${describeProviderError(error)}. Trying OpenAI...`,
-    );
-  }
-
-  try {
-    return await generateWithOpenAI(question, context, userId, history);
-  } catch (error: unknown) {
-    failures.push(`OpenAI: ${describeProviderError(error)}`);
-    console.error(
-      `OpenAI failed: ${describeProviderError(error)}. Trying Groq...`,
-    );
-  }
-
-  try {
-    return await generateWithGroq(question, context, userId, history);
-  } catch (error: unknown) {
-    failures.push(`Groq: ${describeProviderError(error)}`);
-    console.error(`Groq failed: ${describeProviderError(error)}`);
-
-    throw new Error(
-      `All LLM providers failed. ${failures.join(" | ")}`,
-      { cause: error },
-    );
-  }
+  return runWithLlmFallback("answer generation", [
+    {
+      name: "Groq",
+      run: () => generateWithGroq(question, context, userId, history),
+    },
+    {
+      name: "Gemini",
+      run: () => generateWithGemini(question, context, userId, history),
+    },
+    {
+      name: "OpenAI",
+      run: () => generateWithOpenAI(question, context, userId, history),
+    },
+  ]);
 };
 
 /* -------------------------------------------------------------------------- */
@@ -688,9 +746,9 @@ export const generateAnswerStream = async (
       h: ConversationHistory,
     ) => Promise<void>;
   }> = [
+    { name: "Groq", run: streamWithGroq },
     { name: "Gemini", run: streamWithGemini },
     { name: "OpenAI", run: streamWithOpenAI },
-    { name: "Groq", run: streamWithGroq },
   ];
 
   const failures: string[] = [];
@@ -739,16 +797,7 @@ ${question}
 `.trim();
 
   try {
-    const response = await gemini.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        temperature: 0,
-      },
-    });
-
-    const rewritten = response.text?.trim();
-
+    const rewritten = await generateTextWithFallback(prompt);
     return rewritten || question;
   } catch (error) {
     console.error("Question rewriting failed:", error);

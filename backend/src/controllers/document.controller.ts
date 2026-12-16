@@ -17,6 +17,7 @@ import {
   deleteUploadedFile,
   validateUploadedFileContent,
 } from "../utils/file.utils";
+import { logError } from "../utils/errorlog";
 
 const isStreamTimeoutError = (error: unknown) => {
   if (!(error instanceof Error)) {
@@ -290,7 +291,7 @@ export const streamDocumentQuestionController = async (
       res.end();
     }
   } catch (error) {
-    console.error("SSE stream failed:", error);
+    logError("SSE stream failed:", error);
 
     if (!disconnected) {
       const timedOut = isStreamTimeoutError(error);

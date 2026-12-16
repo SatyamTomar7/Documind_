@@ -110,11 +110,6 @@ export const executeTool = async (
   args: unknown,
   context: ToolContext,
 ): Promise<unknown> => {
-  console.info("[tool-call] executor invoked", {
-    toolName: name,
-    userId: context.userId,
-  });
-
   const handler = toolRegistry[name];
 
   if (!handler) {
@@ -122,12 +117,6 @@ export const executeTool = async (
   }
 
   const result = await handler(args, context);
-
-  console.info("[tool-call] executor completed", {
-    toolName: name,
-    userId: context.userId,
-    resultType: Array.isArray(result) ? "array" : typeof result,
-  });
 
   return result;
 };

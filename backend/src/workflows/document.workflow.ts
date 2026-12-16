@@ -27,6 +27,9 @@ export const runDocumentIntelligenceWorkflow = async (
   const failedDocuments = documents.filter(
     (document) => document.status === "failed",
   );
+  const pendingDocuments = documents.filter(
+    (document) => document.status === "pending",
+  );
 
 const failedDocumentDetails = await Promise.all(
   failedDocuments.map(async (document) => {
@@ -55,23 +58,12 @@ const failedDocumentDetails = await Promise.all(
   }),
 );
   const processingDocuments = documents.filter(
-    (document) =>
-      document.status === "pending" ||
-      document.status === "processing",
+    (document) => document.status === "processing",
   );
 
   const completedDocuments = documents.filter(
     (document) => document.status === "completed",
   );
-
-console.log("[workflow] Document Intelligence Summary", {
-  userId,
-  totalDocuments: documents.length,
-  failedCount: failedDocuments.length,
-  processingCount: processingDocuments.length,
-  completedCount: completedDocuments.length,
-  failedDetailsCount: failedDocumentDetails.length,
-});
 
 let summary: string;
 
@@ -79,6 +71,7 @@ try {
   summary = await generateWorkflowSummary({
     totalDocuments: documents.length,
     failedCount: failedDocuments.length,
+    pendingCount: pendingDocuments.length,
     processingCount: processingDocuments.length,
     completedCount: completedDocuments.length,
   });
@@ -88,6 +81,7 @@ try {
   summary =
     `You have ${documents.length} document(s): ` +
     `${completedDocuments.length} completed, ` +
+    `${pendingDocuments.length} pending, ` +
     `${processingDocuments.length} processing, and ` +
     `${failedDocuments.length} failed.`;
 }
@@ -96,6 +90,7 @@ try {
   return {
     totalDocuments: documents.length,
     failedDocuments,
+    pendingDocuments,
     processingDocuments,
     completedDocuments,
     failedDocumentDetails,

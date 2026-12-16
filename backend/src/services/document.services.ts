@@ -130,14 +130,7 @@ export const getDocumentCount = async (userId: number) => {
     .from(documents)
     .where(eq(documents.userId, userId));
 
-  const count = userDocuments.length;
-
-  console.info("[tool-call] getDocumentCount PostgreSQL result", {
-    userId,
-    count,
-  });
-
-  return count;
+  return userDocuments.length;
 };
 export const listDocuments = async (userId: number) => {
   return db

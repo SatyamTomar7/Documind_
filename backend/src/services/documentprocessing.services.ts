@@ -75,8 +75,6 @@ export const processDocument = async (
   userId: number,
   documentId: number
 ) => {
-  console.log(documentChunks.embedding.columnType);
-console.log(documentChunks.embedding.mapToDriverValue([1, 2, 3]));
   const [document] = await db
     .select()
     .from(documents)

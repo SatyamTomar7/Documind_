@@ -12,7 +12,7 @@ document-management workflows.
   and rotating opaque refresh tokens
 - **Document processing:** PDF, TXT, and DOCX text extraction; chunking and
   embeddings; vector search and reranking
-- **LLM providers:** Gemini, OpenAI, and Groq for answers; Cohere for reranking
+- **LLM providers:** Groq, Gemini, and OpenAI for generation; Cohere for reranking
 - `src/server.ts` — middleware, route mounting, server lifecycle, and CORS
 - `src/routes/` and `src/controllers/` — public HTTP API
 - `src/validator/` and `src/middleware/` — request validation, auth, rate
@@ -147,13 +147,13 @@ the document `failed`.
 
 | Method and path | Auth | Input | Result |
 | --- | --- | --- | --- |
-| `GET /documents/workflow` | Yes | None | `200`; `data` includes a generated summary, total count, and document arrays grouped into `failedDocuments`, `processingDocuments`, and `completedDocuments`. It also includes details (or per-item detail errors) for failed documents. If summary generation fails, a statistics-based summary is returned. |
+| `GET /documents/workflow` | Yes | None | `200`; `data` includes a generated summary, total count, and document arrays grouped into `failedDocuments`, `pendingDocuments`, `processingDocuments`, and `completedDocuments`. It also includes details (or per-item detail errors) for failed documents. If summary generation fails, a statistics-based summary is returned. |
 
 ### Document investigation controller
 
 | Method and path | Auth | Input | Result |
 | --- | --- | --- | --- |
-| `POST /documents/investigate` | Yes | JSON `{ "goal": string }`; goal must be non-empty. | `200`; `data` contains `summary`, `findings`, `recommendations`, `documentsInvestigated`, and `toolsUsed`. The Gemini agent can inspect the authenticated user's document list, status, and metadata; it is instructed not to change or delete documents. |
+| `POST /documents/investigate` | Yes | JSON `{ "goal": string }`; goal must be non-empty. | `200`; `data` contains `summary`, `findings`, `recommendations`, `documentsInvestigated`, and `toolsUsed`. The agent can inspect the authenticated user's document list, status, and metadata; it is instructed not to change or delete documents. |
 
 ### Conversation controller
 
@@ -185,12 +185,14 @@ generation (RAG) over the conversation's document.
 5. RAG embeds a question, searches the selected user's document chunks using
    cosine distance (up to 10 candidates, distance threshold `0.3999`), then
    Cohere `rerank-v4.0-pro` selects up to five chunks.
-6. Non-streaming answers use Gemini first, then OpenAI, then Groq if a provider
-   fails. The answer must be grounded in retrieved context and its citations
-   are checked before being returned.
-7. Streaming answers also use Gemini → OpenAI → Groq fallback. Fallback is
+6. Generated answers, question rewrites, workflow summaries, and document
+   investigations try Groq first, then Gemini, then OpenAI when a provider
+   fails. Answers remain grounded in retrieved context and citations are
+   checked before being returned.
+7. Streaming answers use the same Groq → Gemini → OpenAI order. Fallback is
    attempted only before the first text chunk reaches the client. Streaming
-   emits inline source markers and source metadata.
+   emits inline source markers and source metadata. Gemini remains the
+   embedding provider; embeddings do not use the text-generation fallback chain.
 
 The document tools used by the workflows and LLM tool-calling support are
 `getDocumentCount`, `listDocuments`, `getDocumentStatus`, and

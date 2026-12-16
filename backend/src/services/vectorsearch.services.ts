@@ -15,18 +15,18 @@ export const searchDocument = async (
 
   const results = await db.execute(sql`
     SELECT
-      id,
-      document_id,
-      chunk_index,
-      content,
-      document_chunks.embedding <=> ${vector}::vector AS distance
-    FROM document_chunks
-    INNER JOIN documents
-      ON documents.id = document_chunks.document_id
-    WHERE document_chunks.document_id = ${documentId}
-      AND documents.user_id = ${userId}
-      AND document_chunks.embedding <=> ${vector}::vector <= ${maxDistance}
-    ORDER BY document_chunks.embedding <=> ${vector}::vector
+      dc.id,
+      dc.document_id,
+      dc.chunk_index,
+      dc.content,
+      dc.embedding <=> ${vector}::vector AS distance
+    FROM document_chunks AS dc
+    INNER JOIN documents AS d
+      ON d.id = dc.document_id
+    WHERE dc.document_id = ${documentId}
+      AND d.user_id = ${userId}
+      AND dc.embedding <=> ${vector}::vector <= ${maxDistance}
+    ORDER BY dc.embedding <=> ${vector}::vector
     LIMIT ${candidateLimit}
   `);
 

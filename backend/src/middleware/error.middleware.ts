@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import multer from "multer";
 import { ApiError } from "../utils/Apierror";
 import { getDatabaseApiError } from "../utils/dberror";
+import { logError } from "../utils/errorlog";
 
 export const errorHandler = (
   error: unknown,
@@ -9,7 +10,7 @@ export const errorHandler = (
   res: Response,
   next: NextFunction,
 ) => {
-  console.error(error);
+  logError("Request failed:", error);
 
   if (res.headersSent) {
     next(error);
