@@ -85,6 +85,7 @@ export type DocumentWorkflowResponse = {
   summary?: string
   totalDocuments?: number
   failedDocuments?: DocumentWorkflowDocument[]
+  pendingDocuments?: DocumentWorkflowDocument[]
   processingDocuments?: DocumentWorkflowDocument[]
   completedDocuments?: DocumentWorkflowDocument[]
   failedDocumentDetails?: FailedDocumentDetail[]

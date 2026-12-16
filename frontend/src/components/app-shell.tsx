@@ -1,6 +1,16 @@
-import { FileText, LayoutDashboard, Menu, MessageSquare, X } from 'lucide-react'
+import {
+  FileText,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageSquare,
+  UserRound,
+  X,
+} from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useAuth } from '../features/auth/use-auth'
 
 const navigation = [
   { label: 'Overview', to: '/app', icon: LayoutDashboard, end: true },
@@ -11,10 +21,20 @@ const navigation = [
     icon: MessageSquare,
     end: false,
   },
+  { label: 'Profile', to: '/app/profile', icon: UserRound, end: false },
 ]
 
 export function AppShell() {
   const [isSidebarOpen, setSidebarOpen] = useState(false)
+  const { signOut } = useAuth()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  const handleSignOut = () => {
+    signOut()
+    queryClient.clear()
+    navigate('/login', { replace: true })
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -79,7 +99,7 @@ export function AppShell() {
       </aside>
 
       <div className="lg:pl-72">
-        <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-950/90 px-6 py-4 backdrop-blur lg:px-10">
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-800/80 bg-slate-950/90 px-6 py-4 backdrop-blur lg:px-10">
           <button
             aria-label="Open navigation"
             className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
@@ -88,6 +108,30 @@ export function AppShell() {
           >
             <Menu size={22} />
           </button>
+          <div className="ml-auto flex items-center gap-2">
+            <NavLink
+              aria-label="View profile"
+              className={({ isActive }) =>
+                `inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition ${
+                  isActive
+                    ? 'bg-cyan-400/10 text-cyan-300'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`
+              }
+              to="/app/profile"
+            >
+              <UserRound size={17} />
+              <span className="hidden sm:inline">Profile</span>
+            </NavLink>
+            <button
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white"
+              onClick={handleSignOut}
+              type="button"
+            >
+              <LogOut size={17} />
+              <span className="hidden sm:inline">Log out</span>
+            </button>
+          </div>
         </header>
         <main className="px-6 py-8 lg:px-10">
           <Outlet />

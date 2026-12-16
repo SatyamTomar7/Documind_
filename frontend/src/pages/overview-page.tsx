@@ -138,8 +138,9 @@ function WorkflowResultPanel({ result }: { result: DocumentWorkflowResponse }) {
           Total documents: <span className="font-mono">{result.totalDocuments}</span>
         </p>
       )}
-      <div className="grid grid-cols-3 gap-2 text-xs">
+      <div className="grid grid-cols-2 gap-2 text-xs">
         <ResultCount label="Failed" count={result.failedDocuments?.length} />
+        <ResultCount label="Pending" count={result.pendingDocuments?.length} />
         <ResultCount label="Processing" count={result.processingDocuments?.length} />
         <ResultCount label="Completed" count={result.completedDocuments?.length} />
       </div>

@@ -33,6 +33,11 @@ const OverviewPage = lazy(() =>
     default: page,
   })),
 )
+const ProfilePage = lazy(() =>
+  import('./pages/profile-page').then(({ ProfilePage: page }) => ({
+    default: page,
+  })),
+)
 const RegisterPage = lazy(() =>
   import('./pages/register-page').then(({ RegisterPage: page }) => ({
     default: page,
@@ -68,6 +73,7 @@ function App() {
                     <Route element={<DocumentsPage />} path="documents" />
                     <Route element={<DocumentDetailPage />} path="documents/:id" />
                     <Route element={<ConversationsPage />} path="conversations" />
+                    <Route element={<ProfilePage />} path="profile" />
                   </Route>
                   <Route element={<AppShell />} path="/documents/:id">
                     <Route element={<DocumentDetailPage />} index />
