@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
-  "scripts": {
+"scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
     "test": "npm run test:unit",
     "test:unit": "tsx --test scripts/auth.test.ts scripts/document.test.ts scripts/llm.test.ts scripts/rag.test.ts",
     "typecheck": "tsc --noEmit",
