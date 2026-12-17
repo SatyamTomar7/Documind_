@@ -1,4 +1,4 @@
-name: Build and Push Backend Image
+﻿name: Build and Push Backend Image
 
 on:
   push:
@@ -32,7 +32,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}/backend
+          images: ghcr.io/${{ github.repository_owner }}/documind-backend
           tags: |
             type=raw,value=latest
             type=sha,format=short
