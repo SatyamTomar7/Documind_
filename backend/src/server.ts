@@ -12,7 +12,7 @@ import env from "./config/env";
 import { pool } from "./db";
 
 const app = express();
-
+app.set('trust proxy', 1);
 app.use(helmet());
 app.use(
   cors({
@@ -27,6 +27,7 @@ app.use(
     credentials: true,
   })
 );
+
 app.use(express.json());
 
 app.use(healthRouter);
