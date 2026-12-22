@@ -1,29 +1,65 @@
 type ErrorDetails = {
   name: string;
-  message?: string;
-  code?: string;
+  message: string | undefined;
+  code: unknown;
+  errno: unknown;
+  hostname: unknown;
+  syscall: unknown;
+  address: unknown;
+  port: unknown;
+  stack: string | undefined;
+  cause?: ErrorDetails;
 };
 
-const getErrorDetails = (error: unknown): ErrorDetails => {
-  if (!(error instanceof Error)) {
-    return { name: "UnknownError" };
+const asErrorRecord = (value: unknown): Record<string, unknown> | undefined => {
+  if (typeof value !== "object" || value === null) {
+    return undefined;
   }
 
-  const errorRecord = error as Error & {
-    code?: unknown;
-    query?: unknown;
-    params?: unknown;
-    cause?: { code?: unknown };
+  return value as Record<string, unknown>;
+};
+
+const getErrorDetails = (error: unknown, includeCause = true): ErrorDetails => {
+  const errorRecord = asErrorRecord(error);
+  const causeRecord = asErrorRecord(errorRecord?.cause);
+  const getProperty = (property: string) =>
+    errorRecord?.[property] ?? causeRecord?.[property];
+  const name =
+    error instanceof Error
+      ? error.name
+      : typeof errorRecord?.name === "string"
+        ? errorRecord.name
+        : "UnknownError";
+  const message =
+    errorRecord && ("query" in errorRecord || "params" in errorRecord)
+      ? undefined
+      : error instanceof Error
+        ? error.message
+        : typeof errorRecord?.message === "string"
+          ? errorRecord.message
+          : undefined;
+  const stack =
+    errorRecord && ("query" in errorRecord || "params" in errorRecord)
+      ? undefined
+      : error instanceof Error
+        ? error.stack
+        : typeof errorRecord?.stack === "string"
+          ? errorRecord.stack
+          : undefined;
+  const details: ErrorDetails = {
+    name,
+    message,
+    code: getProperty("code"),
+    errno: getProperty("errno"),
+    hostname: getProperty("hostname"),
+    syscall: getProperty("syscall"),
+    address: getProperty("address"),
+    port: getProperty("port"),
+    stack,
   };
-  const code = errorRecord.cause?.code ?? errorRecord.code;
-  const details: ErrorDetails = { name: error.name };
 
-  if (!("query" in errorRecord) && !("params" in errorRecord)) {
-    details.message = error.message;
-  }
-
-  if (typeof code === "string") {
-    details.code = code;
+  if (includeCause && causeRecord) {
+    details.cause = getErrorDetails(errorRecord?.cause, false);
   }
 
   return details;

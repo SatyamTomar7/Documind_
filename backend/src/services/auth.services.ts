@@ -9,6 +9,7 @@ import {
   generateRefreshToken,
   hashRefreshToken,
 } from "../utils/refreshtoken";
+import { logError } from "../utils/errorlog";
 
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
@@ -30,10 +31,13 @@ export const loginUser = async (
     );
   }
 
-  const isPasswordValid = await bcrypt.compare(
-    password,
-    user.passwordHash
-  );
+  let isPasswordValid: boolean;
+  try {
+    isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+  } catch (error) {
+    logError("[auth] Login operation failed: password verification", error);
+    throw error;
+  }
 
   if (!isPasswordValid) {
     const failedLoginAttempts = user.failedLoginAttempts + 1;
@@ -42,13 +46,21 @@ export const loginUser = async (
         ? new Date(Date.now() + LOCKOUT_DURATION_MS)
         : null;
 
-    await db
-      .update(users)
-      .set({
-        failedLoginAttempts,
-        lockedUntil,
-      })
-      .where(eq(users.id, user.id));
+    try {
+      await db
+        .update(users)
+        .set({
+          failedLoginAttempts,
+          lockedUntil,
+        })
+        .where(eq(users.id, user.id));
+    } catch (error) {
+      logError(
+        "[auth] Login operation failed: database query (record failed login)",
+        error
+      );
+      throw error;
+    }
 
     if (lockedUntil) {
       throw new ApiError(
@@ -60,13 +72,21 @@ export const loginUser = async (
     throw new ApiError(401, "Invalid email or password");
   }
 
-  await db
-    .update(users)
-    .set({
-      failedLoginAttempts: 0,
-      lockedUntil: null,
-    })
-    .where(eq(users.id, user.id));
+  try {
+    await db
+      .update(users)
+      .set({
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      })
+      .where(eq(users.id, user.id));
+  } catch (error) {
+    logError(
+      "[auth] Login operation failed: database query (reset failed login count)",
+      error
+    );
+    throw error;
+  }
 
   const accessToken = generateAccessToken(user.id);
 
@@ -79,11 +99,19 @@ export const loginUser = async (
     Date.now() + 7 * 24 * 60 * 60 * 1000
   );
 
-  await db.insert(refreshTokens).values({
-    userId: user.id,
-    tokenHash,
-    expiresAt,
-  });
+  try {
+    await db.insert(refreshTokens).values({
+      userId: user.id,
+      tokenHash,
+      expiresAt,
+    });
+  } catch (error) {
+    logError(
+      "[auth] Login operation failed: database query (store refresh token)",
+      error
+    );
+    throw error;
+  }
 
   return {
     user: {
@@ -97,12 +125,19 @@ export const loginUser = async (
 };
 
 export const findUserByEmail = async (email: string) => {
-  const [user] = await db
-    .select()
-    .from(users)
-    .where(eq(users.email, email));
-
-  return user;
+  try {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email));
+    return user;
+  } catch (error) {
+    logError(
+      "[auth] Login operation failed: database query (find user by email)",
+      error
+    );
+    throw error;
+  }
 };
 
 export const refreshAccessToken = async (
