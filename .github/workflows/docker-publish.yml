@@ -65,6 +65,7 @@ jobs:
             docker run -d \
               --name documind-backend \
               --restart unless-stopped \
+              --network documind-net \
               --env-file ~/documind/.env \
               -p 127.0.0.1:3000:3000 \
               ghcr.io/satyamtomar7/documind-backend:latest
