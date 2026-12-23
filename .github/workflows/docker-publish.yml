@@ -1,4 +1,4 @@
-﻿name: Build and Push Backend Image
+name: Build and Push Backend Image
 
 on:
   push:
@@ -53,7 +53,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     steps:
       - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
