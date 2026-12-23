@@ -1,4 +1,4 @@
-﻿name: Build and Push Backend Image
+name: Build and Push Backend Image
 
 on:
   push:
@@ -38,7 +38,7 @@ jobs:
             type=sha,format=short
 
       - name: Build and push image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./backend/Dockerfile
